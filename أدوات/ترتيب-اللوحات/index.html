@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ترتيب لوحات المشروع</title>
+<meta name="claude:search" content="أداة لترتيب لوحات ملف PDF: تفتح الملف وتعرض كل لوحة بصورة مصغرة، وتسمح بحذف لوحات وتغيير ترتيبها واستبدال لوحة بنسخة جديدة، ثم تجمع الكل في ملف PDF واحد. فيها كذلك زر لإرسال الملف الأصلي. تشبه أدوات دمج وترتيب صفحات PDF.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--panel:light-dark(#bfe3ee,#14323f);--ink:light-dark(#13242e,#e8f1f4);--mute:light-dark(#4d6470,#9db4bf);--acc:#a8551b;--hot:#d6127e;--card:light-dark(#fff,#132a35);--line:light-dark(#d3dcd6,#28434f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",Tahoma,Arial,sans-serif;overflow-x:clip}
+header{background:var(--panel);padding:24px 16px}
+header div,main{max-width:1240px;margin:auto}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0 0 8px}
+p{margin:0 0 8px;max-width:70ch}
+main{padding:16px}
+button,label.btn{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,label.btn:focus-within{outline:3px solid var(--hot);outline-offset:2px}
+#drop{display:block;cursor:pointer;border:3px dashed var(--acc);border-radius:14px;padding:40px 16px;text-align:center;background:var(--card);font-size:18px}
+#drop.over{background:var(--panel)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:2;border-bottom:1px solid var(--line)}
+#msg{color:var(--mute);margin:8px 0;min-height:1.5em}
+#msg.err{color:var(--hot)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;padding:0;list-style:none}
+.pg{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.pg.del{opacity:.4}.pg.del canvas{filter:grayscale(1)}
+.pg.dragging{outline:3px solid var(--hot)}
+.pg canvas{width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:4px;cursor:grab}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.n{font-size:28px;font-weight:700;color:var(--acc);line-height:1}
+.o{color:var(--mute);font-size:13px}
+.tag{font-size:13px;color:var(--hot);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.row button,.row label.btn{min-height:40px;padding:4px 10px;font-size:14px;border-width:1px}
+.row input[type=number]{width:64px;font:inherit;font-size:16px;min-height:40px;border:1px solid var(--ink);border-radius:8px;padding:0 6px;background:var(--card);color:var(--ink)}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+details{margin-top:24px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+summary{font-weight:600;cursor:pointer}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div>
+<h1>ترتيب لوحات المشروع</h1>
+<p>افتحي ملف اللوحات PDF هنا. الملف يقعد على جهازك، والأداة ترتب اللوحات وتحذف وتستبدل، وتطلع ملف واحد بالترتيب.</p>
+<p>الترتيب المتفق عليه: حذف الرفع المساحي (1) ← الغلاف ← الموقع العام بالأسطح (4) ← الموقع العام بدون أسطح (3) ← البوابة ← الإدارة ← السجن ← الاستراحة ← الأبراج.</p>
+</div></header>
+<main>
+<label id="drop" for="file">اسحبي ملف اللوحات PDF هنا، أو اضغطي لاختياره<input type="file" id="file" accept="application/pdf"></label>
+<div class="bar">
+<button id="preset" disabled>تطبيق الترتيب المتفق عليه</button>
+<button id="send" disabled>ابعثي الملف الأصلي لـ Claude</button>
+<button id="save" class="main" disabled>حفظ الملف المرتب</button>
+</div>
+<p id="msg" role="status"></p>
+<ol id="grid"></ol>
+<details><summary>طريقة الاستخدام</summary>
+<p>كل بطاقة فيها: الرقم الجديد (كبير) والرقم الأصلي في الملف. لتغيير المكان اكتبي الرقم الجديد في الخانة واضغطي «انقل»، أو استعملي الأسهم، أو اسحبي البطاقة.</p>
+<p>«احذف» يشطب اللوحة (تقدري ترجعيها). «استبدل» يحط مكانها أول صفحة من ملف PDF ثاني، مثلاً اللوحة 19 بعد ما تطبعيها من الأوتوكاد.</p>
+<p>«ابعثي الملف الأصلي لـ Claude» يرفع الملف للمحادثة باش نقدر نعدل الشعار والكتابة العربية ونبدأ الحصر.</p>
+</details>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const grid = $('grid'), msg = $('msg');
+let srcFile = null, srcBytes = null, pdfjsDoc = null, name = 'اللوحات';
+let pages = []; // {orig, del, repl:{bytes,name}|null, canvas}
+const say = (t, err) => { msg.textContent = t; msg.className = err ? 'err' : ''; };
+
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+async function thumb(doc, i) {
+  const p = await doc.getPage(i);
+  const v0 = p.getViewport({ scale: 1 });
+  const v = p.getViewport({ scale: 420 / v0.width });
+  const c = document.createElement('canvas');
+  c.width = v.width; c.height = v.height;
+  await p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
+  return c;
+}
+
+async function open(file) {
+  if (!file || !/pdf$/i.test(file.type || file.name)) return say('اختاري ملف PDF.', true);
+  srcFile = file; name = file.name.replace(/\.pdf$/i, '');
+  srcBytes = new Uint8Array(await file.arrayBuffer());
+  say('جاري قراءة الملف…');
+  try {
+    pdfjsDoc = await pdfjsLib.getDocument({ data: srcBytes.slice() }).promise;
+  } catch (e) { return say('ما قدرتش نقرا الملف: ' + e.message, true); }
+  const n = pdfjsDoc.numPages;
+  pages = Array.from({ length: n }, (_, i) => ({ orig: i + 1, del: false, repl: null, canvas: null }));
+  render();
+  ['preset', 'save'].forEach(id => $(id).disabled = false);
+  $('send').disabled = !assets;
+  for (const pg of pages) {
+    say(`جاري رسم اللوحات ${pg.orig} من ${n}…`);
+    pg.canvas = await thumb(pdfjsDoc, pg.orig);
+    const slot = grid.querySelector(`[data-o="${pg.orig}"] .cv`);
+    if (slot && !pg.repl) slot.replaceWith(pg.canvas);
+  }
+  say(`الملف فيه ${n} لوحة.`);
+}
+
+function card(pg, k) {
+  const li = document.createElement('li');
+  li.className = 'pg' + (pg.del ? ' del' : '');
+  li.dataset.o = pg.orig; li.draggable = true;
+  const live = pages.filter(p => !p.del);
+  const pos = pg.del ? '—' : live.indexOf(pg) + 1;
+  li.innerHTML = `<div class="top"><span class="n">${pos}</span><span class="o">الأصلية ${pg.orig}</span></div>
+  <div class="cv"></div>
+  ${pg.repl ? `<span class="tag"></span>` : ''}
+  <div class="row">
+   <button data-a="up" aria-label="قبل">▲</button><button data-a="down" aria-label="بعد">▼</button>
+   <input type="number" min="1" aria-label="الرقم الجديد" value="${pos === '—' ? '' : pos}"><button data-a="to">انقل</button>
+  </div>
+  <div class="row">
+   <button data-a="del">${pg.del ? 'رجّع' : 'احذف'}</button>
+   <label class="btn">استبدل<input type="file" accept="application/pdf" data-a="repl"></label>
+   ${pg.repl ? '<button data-a="unrepl">ألغِ الاستبدال</button>' : ''}
+  </div>`;
+  if (pg.repl) li.querySelector('.tag').textContent = 'مستبدلة بـ: ' + pg.repl.name;
+  const slot = li.querySelector('.cv');
+  const c = pg.repl ? pg.repl.canvas : pg.canvas;
+  if (c) slot.replaceWith(c);
+  return li;
+}
+
+function render() {
+  grid.replaceChildren(...pages.map(card));
+}
+
+function move(from, to) {
+  to = Math.max(0, Math.min(pages.length - 1, to));
+  const [p] = pages.splice(from, 1); pages.splice(to, 0, p); render();
+}
+
+grid.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const li = b.closest('.pg'), i = pages.findIndex(p => p.orig == li.dataset.o), pg = pages[i];
+  const a = b.dataset.a;
+  if (a === 'up') move(i, i - 1);
+  else if (a === 'down') move(i, i + 1);
+  else if (a === 'del') { pg.del = !pg.del; render(); }
+  else if (a === 'unrepl') { pg.repl = null; render(); }
+  else if (a === 'to') {
+    const want = parseInt(li.querySelector('input[type=number]').value, 10);
+    if (!want) return;
+    const live = pages.filter(p => !p.del && p !== pg);
+    const target = live[want - 1];
+    pages.splice(i, 1);
+    const j = target ? pages.indexOf(target) : pages.length;
+    pages.splice(j, 0, pg); render();
+  }
+});
+
+grid.addEventListener('change', async e => {
+  if (e.target.dataset.a !== 'repl') return;
+  const f = e.target.files[0]; if (!f) return;
+  const li = e.target.closest('.pg'), pg = pages.find(p => p.orig == li.dataset.o);
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  try {
+    const d = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+    pg.repl = { bytes, name: f.name, canvas: await thumb(d, 1) };
+    render(); say(`اللوحة الأصلية ${pg.orig} تستبدلت بـ ${f.name}.`);
+  } catch (err) { say('ما قدرتش نقرا ملف الاستبدال: ' + err.message, true); }
+});
+
+let dragO = null;
+grid.addEventListener('dragstart', e => { const li = e.target.closest('.pg'); if (!li) return; dragO = li.dataset.o; li.classList.add('dragging'); });
+grid.addEventListener('dragend', e => e.target.closest('.pg')?.classList.remove('dragging'));
+grid.addEventListener('dragover', e => e.preventDefault());
+grid.addEventListener('drop', e => {
+  e.preventDefault(); const li = e.target.closest('.pg'); if (!li || dragO == null) return;
+  move(pages.findIndex(p => p.orig == dragO), pages.findIndex(p => p.orig == li.dataset.o)); dragO = null;
+});
+
+$('preset').addEventListener('click', () => {
+  if (pages.length < 4) return say('الملف فيه أقل من 4 لوحات.', true);
+  pages.sort((a, b) => a.orig - b.orig);
+  pages.forEach(p => p.del = false);
+  pages[0].del = true;                         // الرفع المساحي
+  const i3 = pages.findIndex(p => p.orig === 3), i4 = pages.findIndex(p => p.orig === 4);
+  [pages[i3], pages[i4]] = [pages[i4], pages[i3]]; // الموقع العام بالأسطح قبل بدون أسطح
+  render();
+  say('تم: الرفع المساحي محذوف، والموقع العام بالأسطح صار 2، وبدون أسطح صار 3. راجعي ترتيب باقي المباني (بوابة ← إدارة ← سجن ← استراحة ← أبراج).');
+});
+
+let downloads = null, assets = null;
+window.claude?.use?.('downloads').then(d => downloads = d).catch(() => {});
+window.claude?.use?.('assets').then(a => { assets = a; if (srcBytes) $('send').disabled = !a; }).catch(() => {});
+
+$('save').addEventListener('click', async () => {
+  const b = $('save'); b.disabled = true;
+  try {
+    say('جاري تجميع الملف…');
+    const { PDFDocument } = PDFLib;
+    const src = await PDFDocument.load(srcBytes, { ignoreEncryption: true });
+    const out = await PDFDocument.create();
+    for (const pg of pages.filter(p => !p.del)) {
+      if (pg.repl) {
+        const r = await PDFDocument.load(pg.repl.bytes, { ignoreEncryption: true });
+        const [cp] = await out.copyPages(r, [0]); out.addPage(cp);
+      } else {
+        const [cp] = await out.copyPages(src, [pg.orig - 1]); out.addPage(cp);
+      }
+    }
+    const data = await out.save();
+    const filename = name + ' - مرتب.pdf';
+    if (!downloads) return say('الحفظ مش متاح في هذا العرض. افتحي الصفحة من رابطها في claude.ai وجربي مرة ثانية.', true);
+    await downloads.save({ filename, data: new Blob([data], { type: 'application/pdf' }) });
+    say(`تم حفظ «${filename}»: ${out.getPageCount()} لوحة.`);
+  } catch (e) { say('ما تمش الحفظ: ' + (e.message || e.code || e), true); }
+  finally { b.disabled = false; }
+});
+
+$('send').addEventListener('click', async () => {
+  if (!assets || !srcFile) return;
+  const b = $('send'); b.disabled = true;
+  try {
+    say('جاري رفع الملف لـ Claude…');
+    const r = await assets.upload(srcFile, { type: 'application/pdf' });
+    say(`وصل الملف (${(r.sizeBytes / 1048576).toFixed(1)} MB). ارجعي للمحادثة وقولي «رفعته».`);
+  } catch (e) {
+    say(e.code === 'too_large' ? 'الملف أكبر من 32 MB. استعملي «حفظ الملف المرتب» بعد حذف الصفحات، أو اضغطيه وجربي.' : 'ما تمش الرفع: ' + (e.message || e.code), true);
+  } finally { b.disabled = false; }
+});
+
+const drop = $('drop');
+$('file').addEventListener('change', e => open(e.target.files[0]));
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); open(e.dataTransfer.files[0]); });
+if (!window.pdfjsLib || !window.PDFLib) say('ما تحملتش مكتبات الـ PDF. تأكدي من الإنترنت وحدّثي الصفحة.', true);
+}
+</script>
+</body>
+</html>
